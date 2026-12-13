@@ -49,19 +49,13 @@ export function createGameApp(parentId = 'game-root'): Phaser.Game {
   const game = new Phaser.Game(config);
 
   // Read-only active scene tracker for automated QA inspection
-  let lastTrackedScene = '';
   game.events.on(Phaser.Core.Events.STEP, () => {
-    // Only inspect scene manager if active scene changed or QA snapshot not yet initialized
-    const w = window as unknown as Record<string, Record<string, unknown>>;
-    const currentQaScene = w.__MAGNET_SHIFT_QA__?.scene;
-    if (!currentQaScene || currentQaScene !== lastTrackedScene) {
-      const active = game.scene.getScenes(true);
-      if (active.length > 0) {
-        const key = active[0].scene.key;
-        lastTrackedScene = key;
-        if (!w.__MAGNET_SHIFT_QA__ || w.__MAGNET_SHIFT_QA__.scene !== key) {
-          w.__MAGNET_SHIFT_QA__ = { ...(w.__MAGNET_SHIFT_QA__ ?? {}), scene: key };
-        }
+    const active = game.scene.getScenes(true);
+    if (active.length > 0) {
+      const key = active[0].scene.key;
+      const w = window as unknown as Record<string, Record<string, unknown>>;
+      if (!w.__MAGNET_SHIFT_QA__ || w.__MAGNET_SHIFT_QA__.scene !== key) {
+        w.__MAGNET_SHIFT_QA__ = { ...(w.__MAGNET_SHIFT_QA__ ?? {}), scene: key };
       }
     }
   });
