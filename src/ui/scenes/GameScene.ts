@@ -112,9 +112,23 @@ export class GameScene extends Phaser.Scene {
   private tutorialTimer = 14;
   private lastDisplayedScore = -1;
   private lastDisplayedSec = -1;
+  private lastDisplayedCombo = -1;
+  private lastComboColor = '';
+  private lastCarriedCount = -1;
+  private lastMaxCapacity = -1;
+  private lastComboBarRatio = -1;
+  private lastComboBarColor = -1;
+  private lastComboBarX = -1;
+  private lastComboBarY = -1;
+  private lastCapacityPipsX = -1;
+  private lastCapacityPipsY = -1;
+  private hadActiveRings = false;
 
   // Performance telemetry (read-only QA inspection)
   private frameTimes: number[] = [];
+  private frameTimesSum = 0;
+  private qaPlayerObj = { x: 0, y: 0 };
+  private qaSnapshotObj: Record<string, unknown> = {};
 
   private keyDownHandler!: (e: KeyboardEvent) => void;
   private keyUpHandler!: (e: KeyboardEvent) => void;
@@ -135,9 +149,21 @@ export class GameScene extends Phaser.Scene {
     this.gateVisualKey = '';
     this.lastDisplayedScore = -1;
     this.lastDisplayedSec = -1;
+    this.lastDisplayedCombo = -1;
+    this.lastComboColor = '';
+    this.lastCarriedCount = -1;
+    this.lastMaxCapacity = -1;
+    this.lastComboBarRatio = -1;
+    this.lastComboBarColor = -1;
+    this.lastComboBarX = -1;
+    this.lastComboBarY = -1;
+    this.lastCapacityPipsX = -1;
+    this.lastCapacityPipsY = -1;
+    this.hadActiveRings = false;
     this.phaseBannerTimer = 2.6;
     this.tutorialTimer = 14;
     this.frameTimes = [];
+    this.frameTimesSum = 0;
     this.scrapSprites.clear();
     this.pylonSprites = [];
     this.gateLabels = [];
@@ -775,6 +801,7 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.frameTimes.length < 3600) {
       this.frameTimes.push(delta);
+      this.frameTimesSum += delta;
     }
 
     const dtSec = Math.min(delta * 0.001, GAME_CONFIG.simulation.maxFrameDt);
@@ -1118,40 +1145,74 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    this.comboText.setText(`${this.sim.combo}x COMBO`);
-    this.comboText.setColor(this.sim.combo >= 8 ? '#ff6b1a' : this.sim.combo > 1 ? '#ffd166' : '#8aa0c2');
+    if (this.sim.combo !== this.lastDisplayedCombo) {
+      this.lastDisplayedCombo = this.sim.combo;
+      this.comboText.setText(`${this.sim.combo}x COMBO`);
+      const targetColor = this.sim.combo >= 8 ? '#ff6b1a' : this.sim.combo > 1 ? '#ffd166' : '#8aa0c2';
+      if (targetColor !== this.lastComboColor) {
+        this.lastComboColor = targetColor;
+        this.comboText.setColor(targetColor);
+      }
+    }
 
     // Combo decay bar
     const barW = 112;
     const bx = this.comboText.originX === 0 ? this.comboText.x : this.comboText.x - barW;
     const by = this.comboText.y + (this.scale.width < 600 ? 22 : 28);
-    const ratio = this.sim.combo > 1 ? Math.min(1, this.sim.comboTimer / GAME_CONFIG.scoring.comboWindowSec) : 0;
+    const rawRatio = this.sim.combo > 1 ? Math.min(1, this.sim.comboTimer / GAME_CONFIG.scoring.comboWindowSec) : 0;
+    // Quantize ratio to 1px visual steps on the 112px bar
+    const ratio = Math.round(rawRatio * barW) / barW;
+    const barColor = this.sim.combo >= 8 ? 0xff6b1a : 0xffd166;
 
-    this.comboBarBg.clear();
-    this.comboBarBg.fillStyle(0x13203b, 0.9);
-    this.comboBarBg.fillRoundedRect(bx, by, barW, 5, 2);
+    if (bx !== this.lastComboBarX || by !== this.lastComboBarY) {
+      this.lastComboBarX = bx;
+      this.lastComboBarY = by;
+      this.comboBarBg.clear();
+      this.comboBarBg.fillStyle(0x13203b, 0.9);
+      this.comboBarBg.fillRoundedRect(bx, by, barW, 5, 2);
+      this.lastComboBarRatio = -1; // force fill redraw on reposition
+    }
 
-    this.comboBarFill.clear();
-    if (ratio > 0) {
-      this.comboBarFill.fillStyle(this.sim.combo >= 8 ? 0xff6b1a : 0xffd166, 1);
-      this.comboBarFill.fillRoundedRect(bx, by, barW * ratio, 5, 2);
+    if (ratio !== this.lastComboBarRatio || barColor !== this.lastComboBarColor) {
+      this.lastComboBarRatio = ratio;
+      this.lastComboBarColor = barColor;
+      this.comboBarFill.clear();
+      if (ratio > 0) {
+        this.comboBarFill.fillStyle(barColor, 1);
+        this.comboBarFill.fillRoundedRect(bx, by, barW * ratio, 5, 2);
+      }
     }
 
     // Cargo Capacity pips
     const carried = this.sim.player.carriedIds.length;
     const maxCap = this.sim.player.maxCapacity;
-    this.capacityText.setText(`CARGO ${carried}/${maxCap}`);
-    this.capacityPipsGfx.clear();
     const pipW = 8;
     const pipGap = 3;
     const totalW = maxCap * (pipW + pipGap) - pipGap;
     const startX = this.capacityText.x - totalW;
     const pipY = this.capacityText.y + 16;
 
-    for (let i = 0; i < maxCap; i++) {
-      const filled = i < carried;
-      this.capacityPipsGfx.fillStyle(filled ? 0x00f0ff : 0x1a2a4a, filled ? 1 : 0.8);
-      this.capacityPipsGfx.fillRect(startX + i * (pipW + pipGap), pipY, pipW, 6);
+    if (carried !== this.lastCarriedCount || maxCap !== this.lastMaxCapacity) {
+      this.capacityText.setText(`CARGO ${carried}/${maxCap}`);
+    }
+
+    if (
+      carried !== this.lastCarriedCount ||
+      maxCap !== this.lastMaxCapacity ||
+      startX !== this.lastCapacityPipsX ||
+      pipY !== this.lastCapacityPipsY
+    ) {
+      this.lastCarriedCount = carried;
+      this.lastMaxCapacity = maxCap;
+      this.lastCapacityPipsX = startX;
+      this.lastCapacityPipsY = pipY;
+
+      this.capacityPipsGfx.clear();
+      for (let i = 0; i < maxCap; i++) {
+        const filled = i < carried;
+        this.capacityPipsGfx.fillStyle(filled ? 0x00f0ff : 0x1a2a4a, filled ? 1 : 0.8);
+        this.capacityPipsGfx.fillRect(startX + i * (pipW + pipGap), pipY, pipW, 6);
+      }
     }
   }
 
@@ -1234,19 +1295,32 @@ export class GameScene extends Phaser.Scene {
       p.sprite.setAlpha(ratio).setScale(p.startScale * ratio);
     }
 
-    this.ringGfx.clear();
+    let hasActiveRings = false;
     for (let i = 0; i < this.ringPool.length; i++) {
-      const r = this.ringPool[i];
-      if (!r.active) continue;
-      r.life -= dt;
-      if (r.life <= 0) {
-        r.active = false;
-        continue;
+      if (this.ringPool[i].active) {
+        hasActiveRings = true;
+        break;
       }
-      const t = 1 - r.life / r.maxLife;
-      const curR = 14 + (r.maxRadius - 14) * t;
-      this.ringGfx.lineStyle(3 * (1 - t) + 1, r.color, (1 - t) * 0.85);
-      this.ringGfx.strokeCircle(r.x, r.y, curR);
+    }
+
+    if (hasActiveRings || this.hadActiveRings) {
+      this.ringGfx.clear();
+      this.hadActiveRings = hasActiveRings;
+      if (hasActiveRings) {
+        for (let i = 0; i < this.ringPool.length; i++) {
+          const r = this.ringPool[i];
+          if (!r.active) continue;
+          r.life -= dt;
+          if (r.life <= 0) {
+            r.active = false;
+            continue;
+          }
+          const t = 1 - r.life / r.maxLife;
+          const curR = 14 + (r.maxRadius - 14) * t;
+          this.ringGfx.lineStyle(3 * (1 - t) + 1, r.color, (1 - t) * 0.85);
+          this.ringGfx.strokeCircle(r.x, r.y, curR);
+        }
+      }
     }
 
     for (let i = 0; i < this.floatTextPool.length; i++) {
@@ -1267,22 +1341,24 @@ export class GameScene extends Phaser.Scene {
     if (typeof window === 'undefined') return;
     const avgFrameMs =
       this.frameTimes.length > 0
-        ? this.frameTimes.reduce((a, b) => a + b, 0) / this.frameTimes.length
+        ? this.frameTimesSum / this.frameTimes.length
         : 16.67;
-    (window as unknown as Record<string, unknown>).__MAGNET_SHIFT_QA__ = {
-      scene: 'GameScene',
-      mode: this.sim.mode,
-      tick: this.sim.tick,
-      score: this.sim.score,
-      combo: this.sim.combo,
-      carriedCount: this.sim.player.carriedIds.length,
-      scrapBanked: this.sim.scrapBanked,
-      remainingSec: Math.round(this.sim.remainingSec * 10) / 10,
-      isComplete: this.sim.isComplete,
-      isPaused: this.isPaused,
-      player: { x: Math.round(this.sim.player.x), y: Math.round(this.sim.player.y) },
-      avgFps: Math.round((1000 / Math.max(avgFrameMs, 1)) * 10) / 10,
-    };
+    const qa = this.qaSnapshotObj;
+    qa.scene = 'GameScene';
+    qa.mode = this.sim.mode;
+    qa.tick = this.sim.tick;
+    qa.score = this.sim.score;
+    qa.combo = this.sim.combo;
+    qa.carriedCount = this.sim.player.carriedIds.length;
+    qa.scrapBanked = this.sim.scrapBanked;
+    qa.remainingSec = Math.round(this.sim.remainingSec * 10) / 10;
+    qa.isComplete = this.sim.isComplete;
+    qa.isPaused = this.isPaused;
+    this.qaPlayerObj.x = Math.round(this.sim.player.x);
+    this.qaPlayerObj.y = Math.round(this.sim.player.y);
+    qa.player = this.qaPlayerObj;
+    qa.avgFps = Math.round((1000 / Math.max(avgFrameMs, 1)) * 10) / 10;
+    (window as unknown as Record<string, unknown>).__MAGNET_SHIFT_QA__ = qa;
   }
 
   private cleanup(): void {
