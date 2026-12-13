@@ -1,0 +1,118 @@
+:root {
+  --bg-navy: #060a14;
+  --panel-bg: rgba(11, 18, 34, 0.92);
+  --cyan: #00f0ff;
+  --orange: #ff6b1a;
+  --gold: #ffd166;
+  --danger: #ff2a6d;
+  --text-main: #eef6ff;
+  --text-dim: #8aa0c2;
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-navy);
+  color: var(--text-main);
+  font-family: 'Chakra Petch', 'Inter', system-ui, -apple-system, sans-serif;
+  touch-action: none;
+}
+
+#game-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #111b33 0%, #060a14 72%);
+}
+
+#game-root canvas {
+  display: block;
+  touch-action: none;
+}
+
+#boot-splash {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  z-index: 20;
+  background: radial-gradient(circle at 50% 45%, #111b33 0%, #060a14 75%);
+  transition: opacity 0.25s ease-out;
+  pointer-events: none;
+}
+
+#boot-splash.hidden {
+  opacity: 0;
+}
+
+.splash-emblem {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid var(--cyan);
+  box-shadow: 0 0 24px rgba(0, 240, 255, 0.45), inset 0 0 14px rgba(255, 107, 26, 0.5);
+  animation: pulseSpin 1.4s linear infinite;
+}
+
+.splash-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--cyan);
+  text-shadow: 0 0 16px rgba(0, 240, 255, 0.45);
+}
+
+.splash-sub {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.38em;
+  color: var(--orange);
+  margin-top: -6px;
+}
+
+.splash-bar {
+  width: 210px;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+#splash-progress {
+  width: 35%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--cyan), var(--orange));
+  transition: width 0.2s ease;
+}
+
+@keyframes pulseSpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
